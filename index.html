@@ -1,0 +1,454 @@
+<html lang="ko"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📸 모현네컷 스튜디오 v5.7</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=Do+Hyeon&amp;family=Nanum+Gothic:wght@400;700;800&amp;display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --primary:       #334155; 
+            --accent:        #4f46e5; 
+            --success:       #059669; 
+            --bg-main:       #f8fafc; 
+            --bg-card:       #ffffff; 
+            --text-dark:     #1e293b;
+            --text-light:    #64748b;
+            
+            --font-title:    'Black Han Sans', sans-serif;
+            --font-body:     'Do Hyeon', sans-serif;
+            --font-ui:       'Nanum Gothic', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font-ui);
+            background: var(--bg-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px 60px;
+            color: var(--text-dark);
+        }
+
+        /* ── 모바일 전용 수령/다운로드 뷰 (QR 스캔 시 노출) ── */
+        #download-viewer {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            max-width: 440px;
+            width: 100%;
+            background: #fff;
+            padding: 30px 20px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            margin-top: 20px;
+        }
+        #download-viewer h2 { font-family: var(--font-title); color: var(--accent); margin-bottom: 12px; font-size: 28px; }
+        #download-viewer p { font-family: var(--font-ui); font-size: 15px; color: var(--text-light); margin-bottom: 20px; line-height: 1.5; word-break: keep-all; }
+        .preview-img { width: 100%; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); margin-bottom: 20px; }
+        
+        .dl-btn {
+            width: 100%; padding: 16px; border-radius: 14px; border: none; font-family: var(--font-body);
+            font-size: 18px; cursor: pointer; color: white; margin-bottom: 12px;
+            display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;
+            transition: opacity 0.2s;
+        }
+        .dl-btn:active { opacity: 0.8; }
+        .btn-dl-img { background: var(--accent); }
+        .save-tip { font-family: var(--font-ui); font-size: 13px; color: #ef4444; font-weight: bold; margin-top: -4px; margin-bottom: 20px; }
+
+        /* ── 메인 스튜디오 레이아웃 ── */
+        .site-header { text-align: center; margin-bottom: 36px; }
+        .site-header h1 { font-family: var(--font-title); font-size: 42px; color: var(--primary); }
+        .site-header .sub-text { font-family: var(--font-body); font-size: 20px; color: var(--text-light); margin-top: 8px; letter-spacing: 0.5px; }
+
+        .container { display: flex; gap: 40px; max-width: 1000px; width: 100%; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+        .camera-section { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 460px; flex-shrink: 0; }
+        
+        .chance-badge { font-family: var(--font-body); background: var(--primary); color: #fff; padding: 6px 20px; border-radius: 999px; font-size: 16px; letter-spacing: 0.5px; }
+        .chance-badge.spent { background: #cbd5e1; color: #64748b; }
+
+        .video-wrapper { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+        .countdown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: var(--font-title); font-size: 110px; color: #fff; display: none; z-index: 10; text-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+        .flash-overlay { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 20; }
+        .flash-overlay.flash { animation: do-flash 0.35s ease-out; }
+        @keyframes do-flash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+
+        .controls { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+        button { width: 100%; padding: 16px; font-family: var(--font-body); font-size: 19px; border: none; border-radius: 14px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px; }
+        button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-start { background: var(--accent); color: #fff; }
+        .btn-save-img { background: var(--success); color: #fff; display: none; }
+        .btn-save-vid { background: #475569; color: #fff; display: none; }
+        .btn-next-team { background: #e2e8f0; color: #334155; display: none; font-family: var(--font-ui); font-weight: bold; font-size: 16px; }
+
+        .upload-status { display: none; align-items: center; justify-content: center; gap: 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; font-size: 15px; font-family: var(--font-ui); font-weight: 700; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+        .upload-status .spinner { width: 20px; height: 20px; border: 3px solid #cbd5e1; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .qr-share-box { display: none; flex-direction: column; align-items: center; background: #fff; border: 1px solid #e2e8f0; padding: 22px; border-radius: 20px; width: 100%; text-align: center; gap: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .qr-share-box .qr-label { font-family: var(--font-title); font-size: 20px; color: var(--accent); letter-spacing: 0.5px; }
+        .qr-share-box .qr-hint { font-size: 14px; color: var(--text-light); font-family: var(--font-ui); line-height: 1.4; margin-bottom: 6px; }
+        #standalone-qr { padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; display: inline-block; }
+
+        .api-config { background: #fffbeb; border: 1px dashed #f59e0b; border-radius: 14px; padding: 16px; font-size: 14px; font-family: var(--font-ui); line-height: 1.5; width: 100%; color: #b45309; }
+        .api-config a { color: var(--accent); font-weight: bold; }
+
+        /* ── 인화지 프레임 스타일 개정 ── */
+        .photo-frame { width: 260px; background: #ffffff; padding: 22px 18px 20px; border-radius: 8px; box-shadow: 0 16px 40px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 14px; align-items: center; flex-shrink: 0; border: 1px solid #cbd5e1; }
+        .cut-slot { width: 100%; aspect-ratio: 4 / 3; background: #f1f5f9; overflow: hidden; border-radius: 4px; border: 1px solid #e2e8f0; }
+        .cut-slot canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        .frame-footer { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4px; padding: 0 2px; }
+        .logo-area { display: flex; flex-direction: column; gap: 3px; }
+        .logo-main { font-family: var(--font-title); font-size: 18px; color: var(--primary); line-height: 1.1; letter-spacing: 0.5px; }
+        .logo-sub { font-family: var(--font-body); font-size: 13px; color: var(--text-light); letter-spacing: 0.5px; }
+        .frame-qr { width: 46px; height: 46px; background: #fff; display: none; padding: 2px; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; }
+        .frame-qr img { width: 100%; height: 100%; display: block; }
+    </style>
+</head>
+<body>
+
+<div id="download-viewer">
+    <h2>🎁 모현네컷 선물상자</h2>
+    <p>우리들의 소중한 추억이 도착했습니다!<br>아래 사진을 <strong>길게 꾹 누르거나</strong> 버튼을 눌러 저장하세요.</p>
+    <img id="view-img" class="preview-img" alt="네컷사진">
+    <p class="save-tip">💡 팁: 동영상 파일은 인화 키오스크(PC) 화면에서 직접 다운로드할 수 있습니다!</p>
+    <a class="dl-btn btn-dl-img" id="dl-img-action" target="_blank">💾 고화질 사진 열기 / 저장</a>
+</div>
+
+<div id="studio-main-ui" style="display: block; width: 100%; max-width: 1000px; margin: 0 auto;">
+    <div class="site-header">
+        <h1>📸 모현네컷 스튜디오</h1>
+        <p class="sub-text">우리들의 소중한 순간 기록하기 ✨</p>
+    </div>
+
+    <script>
+        // ⚠️ 필수 설정:여기에 imgbb API 키를 넣어주세요!
+        const IMGBB_API_KEY = ""; 
+    </script>
+
+    <div class="container">
+        <div class="camera-section">
+            <div id="chance-badge" class="chance-badge">✨ 남은 촬영 기회: 2회</div>
+
+            <div class="video-wrapper">
+                <video id="webcam" autoplay="" playsinline="" muted=""></video>
+                <div id="countdown" class="countdown"></div>
+                <div id="flash-overlay" class="flash-overlay"></div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-start" id="start-btn">📷 촬영 + 동영상 녹화 시작!</button>
+                <button class="btn-save-img" id="save-img-btn">💾 사진 파일 (.png) 다운로드</button>
+                <button class="btn-save-vid" id="save-vid-btn">🎬 영상 파일 (.webm) 다운로드</button>
+                <button class="btn-next-team" id="next-btn">🔄 다음 팀 촬영 준비 (초기화)</button>
+            </div>
+
+            <div class="upload-status" id="upload-status">
+                <div class="spinner"></div>
+                <span id="upload-msg">☁️ 사진 업로드 중… 잠깐만 기다려줘!</span>
+            </div>
+
+            <div class="api-config" id="api-guide" style="display:none;">
+                <strong>📌 QR 공유 기능 활성화 방법</strong><br>
+                1. <a href="https://imgbb.com" target="_blank">imgbb.com</a> 가입 후 [My API] 키 복사<br>
+                2. 코드 상단 <strong>IMGBB_API_KEY = ""</strong> 자리에 넣으면 다운로드 연동 QR 기능이 정상 시작됩니다!
+            </div>
+
+            <div class="qr-share-box" id="qr-share-box">
+                <div class="qr-label">📱 QR로 사진 확인하기</div>
+                <div class="qr-hint">스마트폰 기본 카메라로 스캔하면<br>선물 상자 페이지로 연결되어 사진을 저장할 수 있습니다.</div>
+                <div id="standalone-qr"></div>
+            </div>
+        </div>
+
+        <div class="photo-frame" id="photo-frame">
+            <div class="cut-slot"><canvas id="canvas1"></canvas></div>
+            <div class="cut-slot"><canvas id="canvas2"></canvas></div>
+            <div class="cut-slot"><canvas id="canvas3"></canvas></div>
+            <div class="cut-slot"><canvas id="canvas4"></canvas></div>
+
+            <div class="frame-footer">
+                <div class="logo-area">
+                    <div class="logo-main">MOHYEON 4-CUT</div>
+                    <div class="logo-sub">오늘 우리, 모현네컷</div>
+                </div>
+                <div class="frame-qr" id="frame-qr"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<canvas id="final-canvas" style="display:none;"></canvas>
+
+<script>
+    // URL 파라미터 체크 (모바일 수령 페이지 모드 전환)
+    const urlParams = new URLSearchParams(window.location.search);
+    const viewImgUrl = urlParams.get('img');
+
+    if (viewImgUrl) {
+        document.getElementById('studio-main-ui').style.display = 'none';
+        document.getElementById('download-viewer').style.display = 'flex';
+        
+        const decodedImgUrl = decodeURIComponent(viewImgUrl);
+        document.getElementById('view-img').src = decodedImgUrl;
+
+        const imgLink = document.getElementById('dl-img-action');
+        imgLink.href = decodedImgUrl;
+    }
+
+    // ── 카메라 및 시스템 참조 파트 ──
+    const video        = document.getElementById('webcam');
+    const startBtn     = document.getElementById('start-btn');
+    const saveImgBtn   = document.getElementById('save-img-btn');
+    const saveVidBtn   = document.getElementById('save-vid-btn');
+    const nextBtn      = document.getElementById('next-btn');
+    const countdownEl  = document.getElementById('countdown');
+    const flashOverlay = document.getElementById('flash-overlay');
+    const uploadStatus = document.getElementById('upload-status');
+    const uploadMsg    = document.getElementById('upload-msg');
+    const qrShareBox   = document.getElementById('qr-share-box');
+    const apiGuide     = document.getElementById('api-guide');
+    const frameQrSlot  = document.getElementById('frame-qr');
+    const chanceBadge  = document.getElementById('chance-badge');
+
+    const canvases = [1,2,3,4].map(i => document.getElementById(`canvas${i}`));
+    const ctxs     = canvases.map(c => c.getContext('2d'));
+
+    let mediaRecorder, recordedChunks = [], streamRef, totalChances = 2;
+
+    if (!viewImgUrl) {
+        document.addEventListener("DOMContentLoaded", initCamera);
+    }
+
+    function initCamera() {
+        navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+            .then(s => { video.srcObject = s; streamRef = s; })
+            .catch(err => { console.error("카메라 로드 실패:", err); });
+    }
+
+    startBtn.addEventListener('click', async () => {
+        if (totalChances <= 0) return;
+
+        startBtn.disabled = true;
+        startBtn.textContent = "⚡ 촬영 진행 중...";
+        [saveImgBtn, saveVidBtn, nextBtn].forEach(b => b.style.display = 'none');
+        [qrShareBox, uploadStatus, apiGuide].forEach(el => el.style.display = 'none');
+        frameQrSlot.style.display = 'none';
+        frameQrSlot.innerHTML = '';
+        document.getElementById('standalone-qr').innerHTML = '';
+
+        recordedChunks = [];
+        try { mediaRecorder = new MediaRecorder(streamRef, { mimeType: 'video/webm;codecs=vp8' }); } 
+        catch { mediaRecorder = new MediaRecorder(streamRef); }
+        
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.start();
+
+        ctxs.forEach(ctx => ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height));
+
+        // 4컷 촬영 시퀀스 진행
+        for (let i = 0; i < 4; i++) {
+            await runCountdown(5);
+            takeSnapshot(i);
+            triggerFlash();
+        }
+
+        mediaRecorder.stop();
+        totalChances--;
+        updateChanceUI();
+
+        setTimeout(async () => {
+            await processOutputFlow();
+        }, 600);
+    });
+
+    async function processOutputFlow() {
+        if (!IMGBB_API_KEY) {
+            apiGuide.style.display = 'block';
+            await generateLocalQRElements(window.location.href);
+            showControlButtons();
+            return;
+        }
+
+        uploadStatus.style.display = 'flex';
+        uploadMsg.textContent = '☁️ 네컷사진 고화질 인화 및 QR 매칭 중…';
+
+        try {
+            // 폰트가 완전히 로드된 후 캔버스 결합을 진행하여 '딱딱한 폰트 버그' 방지
+            await document.fonts.ready;
+            const tempCanvas = buildCombinedCanvas(null);
+            const base64 = tempCanvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+            const fd = new FormData();
+            fd.append('image', base64);
+
+            const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                method: 'POST',
+                body: fd
+            });
+            const json = await res.json();
+
+            if (json.success) {
+                const uploadedImgUrl = json.data.url;
+                // 모바일 기기에서 원격으로 접근 가능한 순수 웹 기반 사진 랜딩 URL 매핑
+                let customLandingUrl = `${window.location.origin}${window.location.pathname}?img=${encodeURIComponent(uploadedImgUrl)}`;
+                
+                frameQrSlot.innerHTML = '';
+                document.getElementById('standalone-qr').innerHTML = '';
+                await generateLocalQRElements(customLandingUrl);
+
+                uploadMsg.textContent = '✅ QR 코드가 생성되었습니다!';
+                setTimeout(() => uploadStatus.style.display = 'none', 2500);
+            } else {
+                throw new Error('Upload Fail');
+            }
+        } catch (err) {
+            console.warn(err);
+            uploadMsg.textContent = '⚠️ QR 생성 실패. 하단 수동 저장 기능을 이용하세요.';
+            await generateLocalQRElements(window.location.href);
+        }
+
+        showControlButtons();
+    }
+
+    function generateLocalQRElements(url) {
+        return new Promise((resolve) => {
+            new QRCode(frameQrSlot, { text: url, width: 46, height: 46 });
+            new QRCode(document.getElementById('standalone-qr'), { text: url, width: 160, height: 160 });
+            
+            setTimeout(() => {
+                frameQrSlot.style.display = 'block';
+                qrShareBox.style.display = 'flex';
+                resolve();
+            }, 300);
+        });
+    }
+
+    function showControlButtons() {
+        saveImgBtn.style.display = 'block';
+        saveVidBtn.style.display = 'block';
+        nextBtn.style.display   = 'block';
+    }
+
+    function runCountdown(seconds) {
+        return new Promise(resolve => {
+            let count = seconds;
+            countdownEl.style.display = 'block';
+            countdownEl.textContent   = count;
+            const id = setInterval(() => {
+                count--;
+                if (count > 0) { countdownEl.textContent = count; } 
+                else { clearInterval(id); countdownEl.style.display = 'none'; resolve(); }
+            }, 1000);
+        });
+    }
+
+    function takeSnapshot(index) {
+        const canvas = canvases[index];
+        const ctx    = ctxs[index];
+        canvas.width  = 640; canvas.height = 480;
+        ctx.translate(640, 0); ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, 640, 480);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    function triggerFlash() {
+        flashOverlay.classList.remove('flash');
+        void flashOverlay.offsetWidth;
+        flashOverlay.classList.add('flash');
+    }
+
+    function buildCombinedCanvas(optionalQrImg) {
+        const final  = document.getElementById('final-canvas');
+        const fCtx   = final.getContext('2d');
+        const W = 640, H = 480, padX = 40, padY = 50, gap = 24;
+        final.width  = W + padX * 2;
+        final.height = H * 4 + gap * 3 + padY * 2 + 140;
+
+        fCtx.fillStyle = '#ffffff';
+        fCtx.fillRect(0, 0, final.width, final.height);
+
+        canvases.forEach((c, i) => {
+            fCtx.drawImage(c, padX, padY + i * (H + gap), W, H);
+            fCtx.strokeStyle = '#e2e8f0';
+            fCtx.lineWidth = 2;
+            fCtx.strokeRect(padX, padY + i * (H + gap), W, H);
+        });
+
+        // 폰트 깨짐 및 기본 고딕체로 밀리는 현상 보완을 위한 폰트 스택 재지정
+        fCtx.fillStyle = '#334155';
+        fCtx.textAlign = 'left';
+        fCtx.font      = "bold 44px 'Black Han Sans', sans-serif";
+        fCtx.fillText('MOHYEON 4-CUT', padX, final.height - 85);
+        
+        fCtx.font      = "24px 'Do Hyeon', sans-serif";
+        fCtx.fillStyle = '#64748b';
+        fCtx.fillText('오늘 우리, 모현네컷', padX, final.height - 45);
+
+        const targetQr = optionalQrImg || frameQrSlot.querySelector('img');
+        if (targetQr) {
+            fCtx.drawImage(targetQr, final.width - padX - 100, final.height - 135, 100, 100);
+            fCtx.strokeStyle = '#e2e8f0';
+            fCtx.strokeRect(final.width - padX - 100, final.height - 135, 100, 100);
+        }
+
+        return final;
+    }
+
+    function updateChanceUI() {
+        if (totalChances > 0) {
+            startBtn.disabled     = false;
+            startBtn.textContent  = `🔄 다시 촬영 (${totalChances}회 남음)`;
+            chanceBadge.className = 'chance-badge';
+            chanceBadge.textContent = `✨ 남은 촬영 기회: ${totalChances}회`;
+        } else {
+            startBtn.disabled     = true;
+            startBtn.textContent  = '❌ 촬영 기회 소진';
+            chanceBadge.className = 'chance-badge spent';
+            chanceBadge.textContent = '모든 촬영 기회를 사용했어요';
+        }
+    }
+
+    nextBtn.addEventListener('click', () => {
+        totalChances = 2;
+        updateChanceUI();
+        startBtn.textContent = '📷 촬영 + 동영상 녹화 시작!';
+        ctxs.forEach(ctx => ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height));
+        [saveImgBtn, saveVidBtn, nextBtn].forEach(b => b.style.display = 'none');
+        [qrShareBox, uploadStatus, apiGuide].forEach(el => el.style.display = 'none');
+        frameQrSlot.style.display = 'none';
+        frameQrSlot.innerHTML = '';
+        document.getElementById('standalone-qr').innerHTML = '';
+    });
+
+    saveImgBtn.addEventListener('click', () => {
+        const currentActiveQr = frameQrSlot.querySelector('img');
+        const masterCanvas = buildCombinedCanvas(currentActiveQr);
+        const a = document.createElement('a');
+        a.download = `mohyeon_4cut_${Date.now()}.png`;
+        a.href = masterCanvas.toDataURL('image/png');
+        a.click();
+    });
+
+    saveVidBtn.addEventListener('click', () => {
+        if (recordedChunks.length === 0) return;
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href = url; a.download = `mohyeon_video_${Date.now()}.webm`;
+        document.body.appendChild(a); a.click();
+        URL.revokeObjectURL(url);
+    });
+</script>
+
+</body></html>
